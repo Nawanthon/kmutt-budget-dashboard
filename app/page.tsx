@@ -7,7 +7,9 @@ import * as XLSX from 'xlsx';
 export default function Dashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeMenu, setActiveMenu] = useState('dashboard'); 
+  
+  // เพิ่มเมนู 'projects' เป็นหน้าที่ 3
+  const [activeMenu, setActiveMenu] = useState('dashboard'); // 'dashboard' | 'calendar' | 'projects'
 
   // States สำหรับค้นหาและตัวกรอง
   const [searchTerm, setSearchTerm] = useState('');
@@ -18,7 +20,6 @@ export default function Dashboard() {
 
   const [currentCalendarDate, setCurrentCalendarDate] = useState(new Date(2025, 9, 1)); 
 
-  // ชุดสีสำหรับกราฟ
   const COLORS = ['#FF6B00', '#FFC700', '#4CAF50', '#2196F3', '#9C27B0', '#F44336', '#00BCD4'];
   const API_URL = 'https://script.google.com/macros/s/AKfycbxU3hEbfTxgese0h0eKnQHOkspY5KFGVe5FCTXzkvbUPX1Zwx70XnDpblSGMcu_zuEu/exec'; // <--- ใส่ลิงก์ Web App ของคุณตรงนี้
 
@@ -45,19 +46,23 @@ export default function Dashboard() {
     );
   }
 
-  // 1. ภาพรวมตัวเลขด้านบน
   const overview = data?.overview || [];
   const totalBudget = overview[2]?.[2] || 0; 
   const totalUsed = overview[2]?.[3] || 0;
   const totalRemain = overview[2]?.[4] || 0;
 
-  // 2. ข้อมูลโครงการทั้งหมด
-  const allProjects = data?.projects?.slice(2) || []; 
+  // ทำความสะอาดข้อมูลโครงการ (ตัดแถวว่าง หรือแถวที่เป็นหัวตารางที่ติดมาออก)
+  const allProjectsRaw = data?.projects?.slice(2) || []; 
+  const allProjects = allProjectsRaw.filter(row => {
+    const isHeaderRow = row[6] === 'งบประมาณที่ได้รับ' || row[6] === 'ได้รับ';
+    const isEmptyRow = !row[1] || row[1] === '-';
+    return !isHeaderRow && !isEmptyRow;
+  });
   
   const uniqueAffiliations = [...new Set(allProjects.map(item => item[3]).filter(Boolean))];
   const uniqueDepartments = [...new Set(allProjects.map(item => item[2]).filter(Boolean))];
 
-  // 3. เตรียมข้อมูลสำหรับทำกราฟโดนัท
+  // เตรียมข้อมูลกราฟโดนัท
   let budgetByType = { 'กิจกรรมนักศึกษา': 0, 'ทำนุบำรุงศิลปวัฒนธรรม': 0, 'งบนอกแผน': 0 };
   let budgetByAffiliation = {};
 
@@ -83,7 +88,7 @@ export default function Dashboard() {
     .filter(item => item.value > 0)
     .sort((a, b) => b.value - a.value); 
 
-  // 4. ระบบตัวกรองข้อมูล
+  // ระบบตัวกรองข้อมูล
   const getQuarter = (dateStr) => {
     if (!dateStr) return null;
     if (/ต\.ค\.|พ\.ย\.|ธ\.ค\.|Oct|Nov|Dec/i.test(dateStr)) return 'Q1';
@@ -110,7 +115,7 @@ export default function Dashboard() {
     return matchSearch && matchAffiliation && matchDept && matchStatus && matchQuarter;
   });
 
-  // 5. ข้อมูลปฏิทิน
+  // ข้อมูลปฏิทิน
   const allGantt = data?.gantt?.slice(5) || [];
   const parseEventDates = (str, eventDetails) => {
     if (!str) return [];
@@ -202,24 +207,29 @@ export default function Dashboard() {
     <div className="min-h-screen bg-gray-50 p-4 md:p-8 font-sans text-gray-800">
       <div className="max-w-7xl mx-auto space-y-4 md:space-y-6 relative">
         
-        {/* Header */}
+        {/* Header และ 3 เมนู */}
         <header className="mb-4 md:mb-6 border-b border-gray-200 pb-4">
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 leading-tight">ระบบติดตามงบประมาณกิจกรรมนักศึกษา</h1>
           <p className="text-sm md:text-base text-gray-500 mt-1 mb-6">มหาวิทยาลัยเทคโนโลยีพระจอมเกล้าธนบุรี (KMUTT)</p>
           
           <div className="flex gap-2 md:gap-4 overflow-x-auto whitespace-nowrap pb-1 no-scrollbar">
             <button onClick={() => setActiveMenu('dashboard')} className={`px-4 md:px-6 py-2 md:py-2.5 rounded-t-lg font-bold text-xs md:text-sm transition-colors border-b-4 ${activeMenu === 'dashboard' ? 'border-orange-500 text-orange-600 bg-orange-50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-200'}`}>
-              📊 ภาพรวมและจัดการโครงการ
+              📊 ภาพรวมงบประมาณ
             </button>
             <button onClick={() => setActiveMenu('calendar')} className={`px-4 md:px-6 py-2 md:py-2.5 rounded-t-lg font-bold text-xs md:text-sm transition-colors border-b-4 ${activeMenu === 'calendar' ? 'border-orange-500 text-orange-600 bg-orange-50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-200'}`}>
               📅 ปฏิทินกิจกรรม
             </button>
+            <button onClick={() => setActiveMenu('projects')} className={`px-4 md:px-6 py-2 md:py-2.5 rounded-t-lg font-bold text-xs md:text-sm transition-colors border-b-4 ${activeMenu === 'projects' ? 'border-orange-500 text-orange-600 bg-orange-50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-200'}`}>
+              📋 รายละเอียดโครงการ
+            </button>
           </div>
         </header>
 
+        {/* =========================================================================
+            MENU 1: ภาพรวมงบประมาณ (DASHBOARD) - ซ่อนตารางไว้ ให้มีแค่ Card + Chart
+           ========================================================================= */}
         {activeMenu === 'dashboard' && (
           <div className="space-y-4 md:space-y-6 animate-fadeIn">
-            {/* Overview Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
               <div className="bg-white p-5 md:p-6 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-blue-500 flex flex-col justify-center">
                 <h3 className="text-xs md:text-sm font-semibold text-gray-500 tracking-wide">งบประมาณรวมทั้งหมด</h3>
@@ -235,29 +245,25 @@ export default function Dashboard() {
               </div>
             </div>
 
-            {/* กราฟโดนัท 2 คอลัมน์ */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-              {/* กราฟที่ 1 */}
               <div className="bg-white p-5 md:p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col">
                 <h3 className="text-base md:text-lg font-bold mb-4 text-gray-800">สัดส่วนการจัดสรรงบ (ตามประเภท)</h3>
-                <div className="flex-1 min-h-[250px] md:min-h-[280px]">
+                <div className="flex-1 min-h-[300px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie data={chartTypeData} innerRadius={60} outerRadius={85} paddingAngle={4} dataKey="value">
                         {chartTypeData.map((entry, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}
                       </Pie>
                       <Tooltip formatter={(value) => `฿ ${value.toLocaleString()}`} />
-                      {/* เพิ่ม paddingTop ให้ Legend ไม่ไปเบียดกราฟ */}
                       <Legend verticalAlign="bottom" height={45} wrapperStyle={{ fontSize: '13px', paddingTop: '15px' }}/>
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
-              {/* กราฟที่ 2 */}
               <div className="bg-white p-5 md:p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col">
                 <h3 className="text-base md:text-lg font-bold mb-4 text-gray-800">สัดส่วนการจัดสรรงบ (ตามฝ่ายงาน)</h3>
-                <div className="flex-1 min-h-[250px] md:min-h-[280px]">
+                <div className="flex-1 min-h-[300px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie data={chartAffiliationData} innerRadius={60} outerRadius={85} paddingAngle={4} dataKey="value">
@@ -270,98 +276,12 @@ export default function Dashboard() {
                 </div>
               </div>
             </div>
-
-            {/* ตารางข้อมูลโครงการ */}
-            <div className="bg-white p-4 md:p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col">
-              
-              {/* แถบเครื่องมือ Filter */}
-              <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-5 gap-4">
-                <h3 className="text-lg font-bold text-gray-800 whitespace-nowrap">รายละเอียดโครงการทั้งหมด</h3>
-                
-                <div className="grid grid-cols-2 md:flex md:flex-wrap gap-2 w-full xl:w-auto">
-                  <input type="text" placeholder="ค้นหาชื่อโครงการ..." className="col-span-2 md:col-span-1 px-3 py-2 border border-gray-300 rounded-lg text-sm w-full md:w-auto flex-1 outline-none focus:ring-2 focus:ring-orange-500" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-                  
-                  <select className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-orange-50 text-orange-800 focus:ring-2 focus:ring-orange-500 font-semibold" value={selectedQuarter} onChange={(e) => setSelectedQuarter(e.target.value)}>
-                    <option value="All">ทุกไตรมาส</option>
-                    <option value="Q1">Q1 (ต.ค.-ธ.ค.)</option>
-                    <option value="Q2">Q2 (ม.ค.-มี.ค.)</option>
-                    <option value="Q3">Q3 (เม.ย.-มิ.ย.)</option>
-                    <option value="Q4">Q4 (ก.ค.-ก.ย.)</option>
-                  </select>
-
-                  <select className="px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500" value={selectedAffiliation} onChange={(e) => setSelectedAffiliation(e.target.value)}>
-                    <option value="All">ทุกฝ่ายงาน</option>
-                    {uniqueAffiliations.map((aff, i) => <option key={i} value={aff}>{aff}</option>)}
-                  </select>
-
-                  <select className="px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-orange-500" value={selectedDept} onChange={(e) => setSelectedDept(e.target.value)}>
-                    <option value="All">ทุกหน่วยงาน</option>
-                    {uniqueDepartments.map((dept, i) => <option key={i} value={dept}>{dept}</option>)}
-                  </select>
-
-                  <select className="px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-orange-500" value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}>
-                    <option value="All">ทุกสถานะ</option>
-                    <option value="อนุมัติ">อนุมัติ</option>
-                    <option value="รอพิจารณา">รอพิจารณา</option>
-                    <option value="ยกเลิก">ยกเลิก</option>
-                  </select>
-
-                  <button onClick={exportToExcel} className="col-span-2 md:col-span-1 justify-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition shadow-sm flex items-center gap-1">
-                    Export Excel
-                  </button>
-                </div>
-              </div>
-
-              {/* ตารางข้อมูล (จัด Alignment และ Whitespace ใหม่) */}
-              <div className="overflow-x-auto overflow-y-auto border border-gray-200 rounded-lg max-h-[500px]">
-                <table className="w-full text-left border-collapse min-w-[1100px]">
-                  <thead className="sticky top-0 bg-gray-50 shadow-sm z-10">
-                    <tr>
-                      <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap w-[25%]">ชื่อโครงการ</th>
-                      <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap">ฝ่ายงาน</th>
-                      <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap">หน่วยงาน</th>
-                      <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap text-right">ได้รับ (฿)</th>
-                      <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap text-right">ใช้ไป (฿)</th>
-                      <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap text-right">คงเหลือ (฿)</th>
-                      <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap text-center">สถานะ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredProjects.length > 0 ? (
-                      filteredProjects.map((row, index) => {
-                        return (
-                          <tr key={index} className="hover:bg-orange-50/50 transition">
-                            {/* ชื่อโครงการ: ครอบ div ไว้เพื่อไม่ให้ line-clamp ทำตารางพัง และใช้ align-middle ให้ข้อมูลอยู่กลางบรรทัด */}
-                            <td className="p-3 md:p-4 text-sm border-b align-middle">
-                              <div className="line-clamp-2 font-semibold text-gray-800" title={row[1]}>{row[1] || '-'}</div>
-                            </td>
-                            <td className="p-3 md:p-4 text-sm text-blue-600 font-semibold border-b align-middle whitespace-nowrap">{row[3] || '-'}</td>
-                            <td className="p-3 md:p-4 text-sm text-gray-600 border-b align-middle whitespace-nowrap">{row[2] || '-'}</td>
-                            {/* ตัวเลข: ใช้ tabular-nums เพื่อให้เลขเรียงตรงกัน และ whitespace-nowrap ห้ามตัดขึ้นบรรทัดใหม่ */}
-                            <td className="p-3 md:p-4 text-sm border-b align-middle text-right text-gray-700 tabular-nums whitespace-nowrap">{row[6] ? row[6].toLocaleString() : '-'}</td>
-                            <td className="p-3 md:p-4 text-sm border-b align-middle text-right text-orange-600 font-medium tabular-nums whitespace-nowrap">{row[7] ? row[7].toLocaleString() : '-'}</td>
-                            <td className="p-3 md:p-4 text-sm border-b align-middle text-right text-green-600 font-bold tabular-nums whitespace-nowrap">{row[8] ? row[8].toLocaleString() : '-'}</td>
-                            <td className="p-3 md:p-4 text-sm border-b align-middle text-center whitespace-nowrap">
-                              <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${row[9] === 'อนุมัติ' ? 'bg-green-100 text-green-800' : row[9] === 'ยกเลิกการจัดโครงการ' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                                {row[9] || 'รอพิจารณา'}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    ) : (<tr><td colSpan="7" className="p-8 text-center text-sm text-gray-500">ไม่พบข้อมูลที่ค้นหา</td></tr>)}
-                  </tbody>
-                </table>
-              </div>
-              <div className="mt-3 text-sm text-gray-500 text-right font-medium">
-                แสดงผลทั้งหมด {filteredProjects.length} โครงการ
-              </div>
-            </div>
-
           </div>
         )}
 
-        {/* --- เนื้อหาหน้าปฏิทินกิจกรรม --- */}
+        {/* =========================================================================
+            MENU 2: ปฏิทินกิจกรรม (CALENDAR) 
+           ========================================================================= */}
         {activeMenu === 'calendar' && (
           <div className="bg-white p-4 md:p-6 rounded-xl shadow-sm border border-gray-200 animate-fadeIn flex flex-col">
             <div className="flex flex-col md:flex-row items-center justify-between mb-4 md:mb-6 pb-4 border-b gap-4">
@@ -394,10 +314,7 @@ export default function Dashboard() {
                 <div className="grid grid-cols-7 auto-rows-[minmax(80px,_1fr)] md:auto-rows-[minmax(120px,_1fr)] bg-gray-200 gap-px">
                   {calendarGrid.map((day, idx) => {
                     const dayEvents = day ? parsedEvents.filter(ev => 
-                      ev.isSpecific && 
-                      ev.date.getDate() === day && 
-                      ev.date.getMonth() === currentMonth && 
-                      ev.date.getFullYear() === currentYear
+                      ev.isSpecific && ev.date.getDate() === day && ev.date.getMonth() === currentMonth && ev.date.getFullYear() === currentYear
                     ) : [];
 
                     return (
@@ -439,6 +356,105 @@ export default function Dashboard() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* =========================================================================
+            MENU 3: รายละเอียดโครงการ (PROJECTS LIST) - เมนูใหม่ ซ่อนตารางไว้ที่นี่
+           ========================================================================= */}
+        {activeMenu === 'projects' && (
+          <div className="bg-white p-4 md:p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col animate-fadeIn min-h-[600px]">
+            
+            <h3 className="text-xl font-bold text-gray-800 mb-4">📋 รายละเอียดโครงการทั้งหมด</h3>
+
+            {/* ส่วนจัดกลุ่มแบบลิงก์/ปุ่ม (ฝ่ายงาน) */}
+            <div className="flex gap-2 overflow-x-auto pb-4 mb-4 border-b border-gray-100 no-scrollbar">
+              <button 
+                onClick={() => setSelectedAffiliation('All')} 
+                className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap transition-colors ${selectedAffiliation === 'All' ? 'bg-orange-500 text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+              >
+                ทั้งหมด
+              </button>
+              {uniqueAffiliations.map((aff, i) => (
+                <button 
+                  key={i} 
+                  onClick={() => setSelectedAffiliation(aff)} 
+                  className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap transition-colors ${selectedAffiliation === aff ? 'bg-orange-500 text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                >
+                  {aff}
+                </button>
+              ))}
+            </div>
+            
+            {/* แถบเครื่องมือ Filter และค้นหา */}
+            <div className="grid grid-cols-2 md:flex md:flex-wrap gap-2 w-full mb-4">
+              <input type="text" placeholder="ค้นหาชื่อโครงการ..." className="col-span-2 md:col-span-1 px-3 py-2 border border-gray-300 rounded-lg text-sm w-full md:w-auto flex-1 outline-none focus:ring-2 focus:ring-orange-500" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              
+              <select className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-orange-50 text-orange-800 focus:ring-2 focus:ring-orange-500 font-semibold" value={selectedQuarter} onChange={(e) => setSelectedQuarter(e.target.value)}>
+                <option value="All">ทุกไตรมาส</option>
+                <option value="Q1">Q1 (ต.ค.-ธ.ค.)</option>
+                <option value="Q2">Q2 (ม.ค.-มี.ค.)</option>
+                <option value="Q3">Q3 (เม.ย.-มิ.ย.)</option>
+                <option value="Q4">Q4 (ก.ค.-ก.ย.)</option>
+              </select>
+
+              <select className="px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-orange-500" value={selectedDept} onChange={(e) => setSelectedDept(e.target.value)}>
+                <option value="All">ทุกหน่วยงาน</option>
+                {uniqueDepartments.map((dept, i) => <option key={i} value={dept}>{dept}</option>)}
+              </select>
+
+              <select className="px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-orange-500" value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}>
+                <option value="All">ทุกสถานะ</option>
+                <option value="อนุมัติ">อนุมัติ</option>
+                <option value="รอพิจารณา">รอพิจารณา</option>
+                <option value="ยกเลิก">ยกเลิก</option>
+              </select>
+
+              <button onClick={exportToExcel} className="col-span-2 md:col-span-1 justify-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition shadow-sm flex items-center gap-1">
+                Export Excel
+              </button>
+            </div>
+
+            {/* ตารางข้อมูล */}
+            <div className="overflow-x-auto overflow-y-auto border border-gray-200 rounded-lg flex-1 max-h-[600px]">
+              <table className="w-full text-left border-collapse min-w-[1000px]">
+                <thead className="sticky top-0 bg-gray-50 shadow-sm z-10">
+                  <tr>
+                    <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap w-[30%]">ชื่อโครงการ</th>
+                    <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap">หน่วยงาน</th>
+                    <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap text-right">ได้รับ (฿)</th>
+                    <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap text-right">ใช้ไป (฿)</th>
+                    <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap text-right">คงเหลือ (฿)</th>
+                    <th className="p-3 md:p-4 text-sm font-bold text-gray-700 border-b whitespace-nowrap text-center">สถานะ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredProjects.length > 0 ? (
+                    filteredProjects.map((row, index) => {
+                      return (
+                        <tr key={index} className="hover:bg-orange-50/50 transition">
+                          <td className="p-3 md:p-4 text-sm border-b align-middle">
+                            <div className="line-clamp-2 font-semibold text-gray-800" title={row[1]}>{row[1] || '-'}</div>
+                          </td>
+                          <td className="p-3 md:p-4 text-sm text-gray-600 border-b align-middle whitespace-nowrap">{row[2] || '-'}</td>
+                          <td className="p-3 md:p-4 text-sm border-b align-middle text-right text-gray-700 tabular-nums whitespace-nowrap">{row[6] ? row[6].toLocaleString() : '-'}</td>
+                          <td className="p-3 md:p-4 text-sm border-b align-middle text-right text-orange-600 font-medium tabular-nums whitespace-nowrap">{row[7] ? row[7].toLocaleString() : '-'}</td>
+                          <td className="p-3 md:p-4 text-sm border-b align-middle text-right text-green-600 font-bold tabular-nums whitespace-nowrap">{row[8] ? row[8].toLocaleString() : '-'}</td>
+                          <td className="p-3 md:p-4 text-sm border-b align-middle text-center whitespace-nowrap">
+                            <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${row[9] === 'อนุมัติ' ? 'bg-green-100 text-green-800' : row[9] === 'ยกเลิกการจัดโครงการ' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}`}>
+                              {row[9] || 'รอพิจารณา'}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (<tr><td colSpan="6" className="p-8 text-center text-sm text-gray-500">ไม่พบข้อมูลที่ค้นหา</td></tr>)}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-3 text-sm text-gray-500 text-right font-medium">
+              แสดงผลทั้งหมด {filteredProjects.length} โครงการ
+            </div>
           </div>
         )}
 
