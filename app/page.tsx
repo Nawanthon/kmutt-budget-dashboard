@@ -4,16 +4,16 @@ import { useEffect, useState } from 'react';
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import * as XLSX from 'xlsx';
 
-// ฟังก์ชันช่วยแปลงตัวเลขให้ปลอดภัย ป้องกันหน้าเว็บพัง (NaN)
+// ฟังก์ชันช่วยแปลงตัวเลข ป้องกัน NaN
 const parseNum = (val) => {
   if (!val) return 0;
   const num = Number(String(val).replace(/,/g, ''));
   return isNaN(num) ? 0 : num;
 };
 
-// ฟังก์ชันช่วยแสดงข้อความ ป้องกัน error undefined
+// ฟังก์ชันช่วยแสดงข้อความ ป้องกัน undefined
 const safeStr = (val) => {
-  return val ? String(val) : '-';
+  return val ? String(val) : '';
 };
 
 export default function Dashboard() {
@@ -57,11 +57,13 @@ export default function Dashboard() {
     );
   }
 
+  // 1. ข้อมูลภาพรวม
   const overview = data?.overview || [];
   const totalBudget = parseNum(overview[2]?.[2]); 
   const totalUsed = parseNum(overview[2]?.[3]);
   const totalRemain = parseNum(overview[2]?.[4]);
 
+  // 2. ข้อมูลโครงการหลัก
   const allProjectsRaw = data?.projects?.slice(2) || []; 
   const allProjects = allProjectsRaw.filter(row => {
     const isHeaderRow = safeStr(row[6]) === 'งบประมาณที่ได้รับ' || safeStr(row[6]) === 'ได้รับ';
@@ -117,7 +119,7 @@ export default function Dashboard() {
     return matchSearch && matchAffiliation && matchDept && matchStatus && matchQuarter;
   });
 
-  // ข้อมูลปฏิทิน
+  // 3. ข้อมูลปฏิทิน
   const allGantt = data?.gantt?.slice(5) || [];
   const parseEventDates = (str, eventDetails) => {
     if (!str) return [];
@@ -187,9 +189,10 @@ export default function Dashboard() {
     XLSX.writeFile(workbook, `รายงานงบประมาณ_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
-  // ดึงข้อมูล "งบนอกแผน" จากชีตใหม่ (ตัดแถวบนสุดที่เป็น Header ออก)
-  const unplannedListRaw = data?.unplanned?.slice(1) || [];
-  const unplannedProjects = unplannedListRaw.filter(row => row[1] && String(row[1]).trim() !== '');
+  // 4. ดึงข้อมูล "งบนอกแผน" แบบเป๊ะๆ ตามในภาพ (3 คอลัมน์)
+  const unplannedListRaw = data?.unplanned || [];
+  // ตัด 2 แถวบนสุดที่เป็นหัวข้อทิ้ง และเลือกเฉพาะแถวที่มีตัวหนังสือในช่อง A (row[0])
+  const unplannedProjects = unplannedListRaw.slice(2).filter(row => row[0] && safeStr(row[0]).trim() !== '');
 
   return (
     <div className="min-h-screen bg-black p-4 md:p-8 text-white selection:bg-orange-500">
@@ -302,7 +305,7 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* 3. PROJECTS */}
+        {/* 3. PROJECTS (All) */}
         {activeMenu === 'projects' && (
           <div className="bg-white/[0.03] backdrop-blur-3xl p-6 rounded-3xl border border-white/10 animate-fadeIn min-h-[600px]">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
@@ -360,43 +363,51 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* 4. UNPLANNED PROJECTS (ดึงจากชีต รายงานการใช้งบประมาณนอกแผน) */}
+        {/* 4. UNPLANNED PROJECTS (แบบตารางรายการ ตามภาพอ้างอิง) */}
         {activeMenu === 'unplanned' && (
           <div className="bg-white/[0.03] backdrop-blur-3xl p-6 rounded-3xl border border-white/10 animate-fadeIn min-h-[600px]">
             <div className="mb-8 border-b border-white/5 pb-6">
-              <h3 className="text-2xl font-bold text-orange-400">💸 รายการงบนอกแผน</h3>
-              <p className="text-sm text-gray-500 mt-2">ข้อมูลอ้างอิงจากตาราง: รายงานการใช้งบประมาณนอกแผน</p>
+              <h3 className="text-2xl font-bold text-orange-400">💸 รายการโครงการที่เสนอขอใช้งบประมาณนอกแผนกิจกรรม นศ.</h3>
+              <p className="text-sm text-gray-500 mt-2">อ้างอิงจากตารางงบประมาณนอกแผน</p>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {/* ตารางงบนอกแผน: สมมติว่า คอลัมน์ที่ 2=ชื่อ, 3=หน่วยงาน, 7=ได้รับ, 8=ใช้ไป, 9=คงเหลือ (แก้เลขช่อง [ ] ได้ตามชีตจริง) */}
-              {unplannedProjects.length > 0 ? unplannedProjects.map((row, i) => (
-                <div key={i} className="bg-white/[0.02] border border-white/10 p-6 rounded-3xl hover:border-orange-500/50 transition-all duration-300 group">
-                  <div className="flex justify-between items-start mb-4">
-                    <span className="bg-orange-500/20 text-orange-400 text-[10px] font-black px-2 py-1 rounded-md uppercase tracking-tighter">Unplanned</span>
-                    <span className="text-[10px] text-gray-500 truncate max-w-[150px]">{safeStr(row[2])}</span>
-                  </div>
-                  <h4 className="text-base font-bold text-gray-100 mb-6 group-hover:text-orange-400 transition-colors leading-snug min-h-[3rem] line-clamp-2" title={safeStr(row[1])}>
-                    {safeStr(row[1])}
-                  </h4>
-                  <div className="space-y-3">
-                    <div className="flex justify-between text-xs border-b border-white/5 pb-2">
-                      <span className="text-gray-500">งบประมาณที่ได้รับ</span>
-                      <span className="font-bold tabular-nums text-gray-300">฿ {parseNum(row[6] || row[2]).toLocaleString()}</span> 
-                    </div>
-                    <div className="flex justify-between text-xs border-b border-white/5 pb-2 text-orange-400">
-                      <span className="text-gray-500">งบประมาณที่ใช้ไป</span>
-                      <span className="font-bold tabular-nums">฿ {parseNum(row[7] || row[3]).toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between text-sm pt-1 text-green-400 font-black">
-                      <span className="text-gray-400 text-xs font-normal">งบคงเหลือ</span>
-                      <span className="tabular-nums">฿ {parseNum(row[8] || row[4]).toLocaleString()}</span>
-                    </div>
-                  </div>
-                </div>
-              )) : (
-                <div className="col-span-full py-20 text-center text-gray-600 font-bold tracking-widest uppercase">ไม่พบข้อมูลในชีตงบนอกแผน</div>
-              )}
+            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-black/20">
+              <table className="w-full text-left min-w-[700px]">
+                <thead className="bg-[#e67c45]/20 text-orange-300 text-sm font-black border-b border-[#e67c45]/30">
+                  <tr>
+                    <th className="p-4 w-1/2">ชื่อโครงการ</th>
+                    <th className="p-4 text-right">งบประมาณเสนอขอใช้ (฿)</th>
+                    <th className="p-4 text-right">คงเหลือ (฿)</th>
+                  </tr>
+                </thead>
+                <tbody className="text-sm divide-y divide-white/5">
+                  {unplannedProjects.length > 0 ? unplannedProjects.map((row, i) => {
+                    const projectName = safeStr(row[0]);
+                    const isInitialBudget = projectName.includes('งบประมาณตั้งต้น');
+
+                    return (
+                      <tr key={i} className={`transition ${isInitialBudget ? 'bg-green-500/10' : 'hover:bg-white/[0.02]'}`}>
+                        <td className="p-4 font-bold text-gray-200">
+                           {isInitialBudget ? (
+                             <span className="text-green-400 text-base">💰 {projectName}</span>
+                           ) : (
+                             projectName
+                           )}
+                        </td>
+                        <td className="p-4 text-right tabular-nums text-orange-400 font-medium">
+                          {/* ถ้าช่องขอใช้ไม่มีค่า ให้ขีด (-) */}
+                          {parseNum(row[1]) > 0 ? parseNum(row[1]).toLocaleString() : '-'}
+                        </td>
+                        <td className="p-4 text-right tabular-nums text-green-400 font-bold">
+                          {parseNum(row[2]).toLocaleString()}
+                        </td>
+                      </tr>
+                    );
+                  }) : (
+                    <tr><td colSpan="3" className="p-12 text-center text-gray-600 font-bold tracking-widest uppercase">กำลังรอการนำเข้าข้อมูล...</td></tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
